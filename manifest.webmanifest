@@ -1,0 +1,20 @@
+{
+  "name": "FitLog · 训练记录",
+  "short_name": "FitLog",
+  "description": "快速记录并回顾每一次力量训练。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a1118",
+  "theme_color": "#0a1118",
+  "icons": [
+    {
+      "src": "icons/fitlog-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

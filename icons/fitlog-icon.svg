@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="FitLog">
+  <rect width="512" height="512" rx="116" fill="#0a1118"/>
+  <rect x="58" y="58" width="396" height="396" rx="94" fill="#a8ff3e"/>
+  <path d="M160 128h203l-14 60h-85l-12 54h81l-14 59h-80l-25 111h-70l63-284Z" fill="#0a1118"/>
+</svg>

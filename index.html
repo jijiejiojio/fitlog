@@ -4,9 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0a1118" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FitLog" />
   <title>FitLog V1.0 · 本地原型</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icons/fitlog-icon.svg" />
   <link rel="stylesheet" href="style.css" />
-  <style>.local-badge.remote{color:#a8ff3e;border-color:#4d7c31;background:#162618}.local-badge.error{color:#ffc36c;border-color:#694e25;background:#271f14}</style>
+  <style>.local-badge.remote{color:#a8ff3e;border-color:#4d7c31;background:#162618}.local-badge.error{color:#ffc36c;border-color:#694e25;background:#271f14}.pwa-install-tip{position:fixed;z-index:30;left:16px;right:16px;bottom:88px;padding:13px 15px;background:#15232b;color:#dfeae4;border:1px solid #365048;border-radius:11px;box-shadow:0 14px 35px #0008;font:600 12px Manrope;line-height:1.55}.pwa-install-tip button{float:right;border:0;background:transparent;color:#a8ff3e;font:700 14px Manrope;padding:0 0 0 12px;cursor:pointer}</style>
 </head>
 <body>
   <div class="app-shell">
@@ -47,5 +53,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-repository.js"></script>
   <script src="app.js"></script>
+  <script src="pwa.js"></script>
 </body>
 </html>

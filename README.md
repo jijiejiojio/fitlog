@@ -6,6 +6,10 @@
 
 直接双击 `index.html`。未配置 Supabase 时，所有数据仅存储在当前浏览器。
 
+## iPhone / iPad 安装
+
+在 Safari 打开已发布的 HTTPS 站点，点 **分享** → **添加到主屏幕**。安装后会以全屏独立窗口运行，并缓存应用界面以支持基础离线访问。GitHub Pages 已提供 HTTPS，因此适合注册 Service Worker；直接双击本地 `index.html` 时不会启用离线缓存。
+
 ## 文档
 
 - [需求规格](docs/01-需求规格说明.md)
