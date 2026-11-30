@@ -4,7 +4,7 @@ const today = new Date();
 const iso = d => d.toISOString().slice(0,10);
 const fmtDate = d => new Intl.DateTimeFormat('zh-CN',{month:'short',day:'numeric',weekday:'short'}).format(new Date(d));
 const kg = n => `${Math.round(n).toLocaleString()} kg`;
-const uid = () => Math.random().toString(36).slice(2,9);
+const uid = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2,10)}`;
 const baseExercises = [
  {id:'bench',name:'杠铃卧推',muscle:'胸部',equipment:'杠铃',icon:'🏋️',media:true,previous:'65 kg × 8 × 3'},
  {id:'row',name:'坐姿划船',muscle:'背部',equipment:'器械',icon:'🚣',media:true,previous:'52 kg × 10 × 3'},
@@ -71,11 +71,57 @@ function setConnectionStatus(mode, text) {
   badge.className = `local-badge ${mode || ''}`;
   badge.textContent = text;
 }
+async function openAccount() {
+  const remote = window.FitLogRemote;
+  if (!remote) return;
+  try {
+    const account = await remote.getAccount();
+    if (account.mode !== 'remote') {
+      openModal(`<div class="modal-content"><div class="modal-head"><div><h2 class="modal-title">账户</h2><p class="sub">请先配置并连接 Supabase，才能启用邮箱登录。</p></div><button class="icon-btn close" onclick="closeModal()">×</button></div></div>`);
+      return;
+    }
+    if (!account.isAnonymous) {
+      openModal(`<div class="modal-content"><div class="modal-head"><div><div class="eyebrow">已登录</div><h2 class="modal-title">${account.email || '已绑定邮箱'}</h2><p class="sub">你的训练记录会按此账户同步。</p></div><button class="icon-btn close" onclick="closeModal()">×</button></div></div>`);
+      return;
+    }
+    openModal(`<div class="modal-content"><div class="modal-head"><div><div class="eyebrow">当前为匿名账户</div><h2 class="modal-title">用邮箱保护训练数据</h2><p class="sub">绑定后，当前训练数据会保留；以后可在其他设备通过邮箱链接登录。</p></div><button class="icon-btn close" onclick="closeModal()">×</button></div><label class="field-label">邮箱地址<input id="account-email" type="email" placeholder="name@example.com" style="border:1px solid #30434c;background:#0c151c;color:white;border-radius:7px;padding:10px;font:13px Manrope"></label><div class="modal-actions"><button class="secondary-btn" onclick="openEmailLogin()">登录已有账户</button><button class="primary-btn" onclick="bindEmail()">绑定邮箱</button></div></div>`);
+  } catch (error) { notify(`账户读取失败：${error.message || error}`); }
+}
+async function bindEmail() {
+  const email = $('#account-email')?.value.trim();
+  if (!email) return notify('请输入邮箱地址');
+  try {
+    await window.FitLogRemote.linkEmail(email);
+    closeModal();
+    notify('验证邮件已发送；打开邮件中的链接即可完成绑定');
+  } catch (error) { notify(`发送失败：${error.message || error}`); }
+}
+function openEmailLogin() {
+  openModal(`<div class="modal-content"><div class="modal-head"><div><h2 class="modal-title">登录已有账户</h2><p class="sub">会向邮箱发送一次性登录链接。当前匿名账户的数据不会自动合并。</p></div><button class="icon-btn close" onclick="closeModal()">×</button></div><label class="field-label">邮箱地址<input id="login-email" type="email" placeholder="name@example.com" style="border:1px solid #30434c;background:#0c151c;color:white;border-radius:7px;padding:10px;font:13px Manrope"></label><div class="modal-actions"><button class="primary-btn" onclick="sendEmailLogin()">发送登录链接</button></div></div>`);
+}
+async function sendEmailLogin() {
+  const email = $('#login-email')?.value.trim();
+  if (!email) return notify('请输入邮箱地址');
+  try {
+    await window.FitLogRemote.sendLoginLink(email);
+    closeModal();
+    notify('登录链接已发送，请在邮箱中打开');
+  } catch (error) { notify(`发送失败：${error.message || error}`); }
+}
 (async function boot(){
   try {
     const remote = await window.FitLogRemote?.start();
     if (remote?.mode === 'remote') {
+      window.FitLogRemote.onSync(({ status, error }) => {
+        if (status === 'syncing') setConnectionStatus('remote', '◌ 正在同步到 Supabase…');
+        if (status === 'synced') setConnectionStatus('remote', '● 已同步 Supabase');
+        if (status === 'error') {
+          console.warn('Supabase 同步失败：', error);
+          setConnectionStatus('error', 'Supabase 同步失败（查看控制台）');
+        }
+      });
       if (remote.empty && (state.exercises.length || state.history.length || state.draft)) {
+        window.FitLogRemote.prepareLocalState(state);
         window.FitLogRemote.scheduleSync(state);
         notify('已连接 Supabase：正在迁移此浏览器的本地数据');
       } else {

@@ -3,7 +3,7 @@
  */
 (function () {
   const config = window.FITLOG_SUPABASE_CONFIG || {};
-  let client, userId, timer;
+  let client, userId, timer, syncListener = () => {};
   const empty = () => ({ exercises: [], history: [], draft: null, unit: 'kg' });
   const db = () => client;
 
@@ -49,10 +49,28 @@
     return { exercises: exercises.map(fromExercise), history, draft: profile.draft || null, unit: profile.unit || 'kg' };
   }
   function fromExercise(row) { return { id: row.id, name: row.name, muscle: row.muscle_group, equipment: row.equipment, icon: row.icon || '🏋️', media: row.has_media, previous: row.previous_hint || '' }; }
+  // 早期演示数据使用 bench、w1 这类固定 ID；迁移到云端前按当前用户命名空间化，避免不同用户发生主键冲突。
+  function prepareLocalState(state) {
+    const prefix = `${userId}:`;
+    const exerciseMap = new Map();
+    state.exercises.forEach((exercise, index) => {
+      const oldId = exercise.id;
+      if (!String(exercise.id).startsWith(prefix)) exercise.id = `${prefix}exercise:${oldId || index}`;
+      exerciseMap.set(oldId, exercise.id);
+    });
+    state.history.forEach((workout, index) => {
+      if (!String(workout.id).startsWith(prefix)) workout.id = `${prefix}workout:${workout.id || index}`;
+      workout.exercises.forEach(entry => { entry.exerciseId = exerciseMap.get(entry.exerciseId) || entry.exerciseId; });
+    });
+    return state;
+  }
+  function report(status, error) { syncListener({ status, error }); }
+  function onSync(listener) { syncListener = typeof listener === 'function' ? listener : () => {}; }
   function scheduleSync(state) {
     if (!client || !userId) return;
     clearTimeout(timer);
-    timer = setTimeout(() => push(state).catch(e => console.warn('同步失败，保留本地草稿。', e)), 800);
+    report('syncing');
+    timer = setTimeout(() => push(state).then(() => report('synced')).catch(error => report('error', error)), 800);
   }
   async function push(state) {
     const exerciseRows = state.exercises.map(e => ({ id: e.id, owner_id: userId, name: e.name, muscle_group: e.muscle, equipment: e.equipment, icon: e.icon, has_media: !!e.media, previous_hint: e.previous || '' }));
@@ -85,5 +103,19 @@
     const rows = workout.exercises.flatMap((e, ep) => e.sets.map((s, sp) => ({ id: `${workout.id}:s:${ep}:${sp}`, workout_id: workout.id, workout_exercise_id: entries[ep].id, owner_id: userId, position: sp, weight_kg: Number(s.weight || 0), reps: Number(s.reps), rpe: s.rpe === '' ? null : Number(s.rpe) })));
     if (rows.length) { ({ error } = await db().from('workout_sets').insert(rows)); if (error) throw error; }
   }
-  window.FitLogRemote = { start, scheduleSync, empty };
+  async function getAccount() {
+    if (!client) return { mode: 'local' };
+    const { data, error } = await client.auth.getUser();
+    if (error) throw error;
+    return { mode: 'remote', email: data.user?.email || '', isAnonymous: Boolean(data.user?.is_anonymous) };
+  }
+  async function linkEmail(email) {
+    const { error } = await client.auth.updateUser({ email }, { emailRedirectTo: window.location.href });
+    if (error) throw error;
+  }
+  async function sendLoginLink(email) {
+    const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.href, shouldCreateUser: false } });
+    if (error) throw error;
+  }
+  window.FitLogRemote = { start, scheduleSync, prepareLocalState, onSync, getAccount, linkEmail, sendLoginLink, empty };
 })();
