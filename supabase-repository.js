@@ -23,7 +23,7 @@
     const { data: profile, error: profileError } = await db().from('profiles').upsert({ id: userId }).select().single();
     if (profileError) throw profileError;
     const state = await pull(profile);
-    return { mode: 'remote', state };
+    return { mode: 'remote', state, empty: !state.exercises.length && !state.history.length && !state.draft };
   }
   async function pull(profile) {
     const [{ data: exercises, error: exerciseError }, { data: workouts, error: workoutError }] = await Promise.all([

@@ -65,13 +65,31 @@ function openExerciseForm(id){let e=id?findExercise(id):{name:'',muscle:'胸部'
 function submitExercise(id){let name=$('#ex-name').value.trim();if(!name)return notify('请输入动作名称');let obj={id:id||uid(),name,muscle:$('#ex-muscle').value,equipment:$('#ex-equip').value,media:$('#ex-media').value==='true',icon:'🏋️',previous:''};if(id)Object.assign(findExercise(id),obj);else state.exercises.push(obj);save();closeModal();renderLibrary();notify('动作已保存')}
 function deleteExercise(id){if(confirm('删除这个动作？既有训练历史不会被删除。')){state.exercises=state.exercises.filter(x=>x.id!==id);save();closeModal();renderLibrary();notify('动作已删除')}}
 document.addEventListener('click',e=>{let b=e.target.closest('[data-view]');if(b)nav(b.dataset.view)});
+function setConnectionStatus(mode, text) {
+  const badge = $('#connection-status');
+  if (!badge) return;
+  badge.className = `local-badge ${mode || ''}`;
+  badge.textContent = text;
+}
 (async function boot(){
   try {
     const remote = await window.FitLogRemote?.start();
-    if (remote?.state) { state = remote.state; save(); }
-    if (remote?.mode === 'remote') notify('已连接 Supabase：数据会同步到当前匿名账户');
+    if (remote?.mode === 'remote') {
+      if (remote.empty && (state.exercises.length || state.history.length || state.draft)) {
+        window.FitLogRemote.scheduleSync(state);
+        notify('已连接 Supabase：正在迁移此浏览器的本地数据');
+      } else {
+        state = remote.state;
+        localStorage.setItem('fitlog-v1-data', JSON.stringify(state));
+        notify('已连接 Supabase：数据会同步到当前匿名账户');
+      }
+      setConnectionStatus('remote', '● Supabase 已连接');
+    } else {
+      setConnectionStatus('', '本地演示数据');
+    }
   } catch (error) {
     console.warn('Supabase 不可用，继续使用本地模式。', error);
+    setConnectionStatus('error', 'Supabase 未连接（查看控制台）');
   }
   renderDashboard();
 })();
