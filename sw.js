@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fitlog-shell-v8';
+const CACHE_NAME = 'fitlog-shell-v9';
 const APP_SHELL = [
   './', './index.html', './style.css', './app.js', './pwa.js',
   './supabase-repository.js', './manifest.webmanifest', './icons/fitlog-icon.svg'
