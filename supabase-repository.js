@@ -44,7 +44,7 @@
       exercises: items.filter(i => i.workout_id === w.id).map(i => ({
         exerciseId: i.exercise_id, name: i.exercise_name,
         sets: sets.filter(s => s.workout_id === w.id && s.workout_exercise_id === i.id)
-          .map(s => ({ weight: Number(s.weight_kg), reps: s.reps, rpe: s.rpe || '' }))
+          .map(s => ({ weight: Number(s.weight_entered ?? s.weight_kg), unit: s.entered_unit === 'lb' ? 'lb' : 'kg', reps: s.reps, rpe: s.rpe || '' }))
       }))
     }));
     return { exercises: exercises.map(fromExercise), history, draft: profile.draft || null, unit: profile.unit || 'kg' };
@@ -101,7 +101,12 @@
     const entries = workout.exercises.map((e, position) => ({ id: `${workout.id}:e:${position}`, workout_id: workout.id, owner_id: userId, exercise_id: e.exerciseId, exercise_name: e.name, position }));
     if (!entries.length) return;
     let { error } = await db().from('workout_exercises').insert(entries); if (error) throw error;
-    const rows = workout.exercises.flatMap((e, ep) => e.sets.map((s, sp) => ({ id: `${workout.id}:s:${ep}:${sp}`, workout_id: workout.id, workout_exercise_id: entries[ep].id, owner_id: userId, position: sp, weight_kg: Number(s.weight || 0), reps: Number(s.reps), rpe: s.rpe === '' ? null : Number(s.rpe) })));
+    const rows = workout.exercises.flatMap((e, ep) => e.sets.map((s, sp) => {
+      const unit = s.unit === 'lb' ? 'lb' : 'kg';
+      const entered = Number(s.weight || 0);
+      const kg = Math.round((unit === 'lb' ? entered * 0.45359237 : entered) * 100) / 100;
+      return { id: `${workout.id}:s:${ep}:${sp}`, workout_id: workout.id, workout_exercise_id: entries[ep].id, owner_id: userId, position: sp, weight_kg: kg, weight_entered: entered, entered_unit: unit, reps: Number(s.reps), rpe: s.rpe === '' ? null : Number(s.rpe) };
+    }));
     if (rows.length) { ({ error } = await db().from('workout_sets').insert(rows)); if (error) throw error; }
   }
   async function getAccount() {
