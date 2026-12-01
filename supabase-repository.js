@@ -20,9 +20,10 @@
       session = data.session;
     }
     userId = session.user.id;
-    const { data: profile, error: profileError } = await db().from('profiles').upsert({ id: userId }).select().single();
+    // 只读取档案，不在登录瞬间写库；匿名访客首次进入保持空数据。
+    const { data: profile, error: profileError } = await db().from('profiles').select('*').eq('id', userId).maybeSingle();
     if (profileError) throw profileError;
-    const state = await pull(profile);
+    const state = await pull(profile || {});
     return { mode: 'remote', state, empty: !state.exercises.length && !state.history.length && !state.draft };
   }
   async function pull(profile) {
@@ -48,14 +49,14 @@
     }));
     return { exercises: exercises.map(fromExercise), history, draft: profile.draft || null, unit: profile.unit || 'kg' };
   }
-  function fromExercise(row) { return { id: row.id, name: row.name, muscle: row.muscle_group, equipment: row.equipment, icon: row.icon || '🏋️', media: row.has_media, previous: row.previous_hint || '' }; }
+  function fromExercise(row) { return { id: row.id, name: row.name, muscle: row.muscle_group, equipment: row.equipment, icon: row.icon || '🏋️', media: row.has_media, previous: row.previous_hint || '', isDefault: false }; }
   // 早期演示数据使用 bench、w1 这类固定 ID；迁移到云端前按当前用户命名空间化，避免不同用户发生主键冲突。
   function prepareLocalState(state) {
     const prefix = `${userId}:`;
     const exerciseMap = new Map();
     state.exercises.forEach((exercise, index) => {
       const oldId = exercise.id;
-      if (!String(exercise.id).startsWith(prefix)) exercise.id = `${prefix}exercise:${oldId || index}`;
+      if (!exercise.isDefault && !String(exercise.id).startsWith(prefix)) exercise.id = `${prefix}exercise:${oldId || index}`;
       exerciseMap.set(oldId, exercise.id);
     });
     state.history.forEach((workout, index) => {
@@ -73,7 +74,7 @@
     timer = setTimeout(() => push(state).then(() => report('synced')).catch(error => report('error', error)), 800);
   }
   async function push(state) {
-    const exerciseRows = state.exercises.map(e => ({ id: e.id, owner_id: userId, name: e.name, muscle_group: e.muscle, equipment: e.equipment, icon: e.icon, has_media: !!e.media, previous_hint: e.previous || '' }));
+    const exerciseRows = state.exercises.filter(e => !e.isDefault).map(e => ({ id: e.id, owner_id: userId, name: e.name, muscle_group: e.muscle, equipment: e.equipment, icon: e.icon, has_media: !!e.media, previous_hint: e.previous || '' }));
     if (exerciseRows.length) {
       const { error } = await db().from('exercises').upsert(exerciseRows, { onConflict: 'id' });
       if (error) throw error;
